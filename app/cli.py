@@ -1,5 +1,6 @@
 import argparse
 from app import orders
+from app.db import init_db
 
 
 def main():
@@ -20,6 +21,7 @@ def main():
     lst.add_argument("--status", default=None)
 
     args = parser.parse_args()
+    init_db()
 
     try:
         if args.command == "create":

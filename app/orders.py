@@ -1,41 +1,37 @@
-import json
-from pathlib import Path
+from app.db import get_conn
 
-DB = Path("data/orders.json")
 STATUSES = ["pending", "packed", "dispatched", "delivered", "cancelled"]
 
-def _load():
-    return json.loads(DB.read_text()) if DB.exists() else []
-
-def _save(orders):
-    DB.parent.mkdir(exist_ok=True)
-    DB.write_text(json.dumps(orders, indent=2))
 
 def create_order(customer, item, quantity, address):
-    orders = _load()
-    order = {
-        "id": len(orders) + 1,
-        "customer": customer,
-        "item": item,
-        "quantity": quantity,
-        "address": address,
-        "status": "pending",
-    }
-    orders.append(order)
-    _save(orders)
-    return order
+    with get_conn() as conn:
+        return conn.execute(
+            """
+            INSERT INTO orders (customer, item, quantity, address)
+            VALUES (%s, %s, %s, %s)
+            RETURNING *
+            """,
+            (customer, item, quantity, address),
+        ).fetchone()
+
 
 def update_status(order_id, status):
     if status not in STATUSES:
         raise ValueError(f"Invalid status: {status}")
-    orders = _load()
-    for o in orders:
-        if o["id"] == order_id:
-            o["status"] = status
-            _save(orders)
-            return o
-    raise KeyError(f"Order {order_id} not found")
+    with get_conn() as conn:
+        row = conn.execute(
+            "UPDATE orders SET status = %s WHERE id = %s RETURNING *",
+            (status, order_id),
+        ).fetchone()
+    if row is None:
+        raise KeyError(f"Order {order_id} not found")
+    return row
+
 
 def list_orders(status=None):
-    orders = _load()
-    return [o for o in orders if status is None or o["status"] == status]
+    with get_conn() as conn:
+        if status is None:
+            return conn.execute("SELECT * FROM orders ORDER BY id").fetchall()
+        return conn.execute(
+            "SELECT * FROM orders WHERE status = %s ORDER BY id", (status,)
+        ).fetchall()
