@@ -3,9 +3,7 @@
 Stage 2: CLI + PostgreSQL storage.
 
 ## Setup
-python -m venv .venv
-.venv\Scripts\activate
-python -m pip install pytest "psycopg[binary]" python-dotenv
+python -m pip install pytest "psycopg[binary]" python-dotenv fastapi uvicorn httpx
 
 ## Database
 Create two PostgreSQL databases (orders_db, orders_test_db) and a .env file with:
@@ -18,6 +16,10 @@ python -m app.cli update <order_id> <status>
 python -m app.cli list [--status <status>]
 
 Statuses: pending, packed, dispatched, delivered, cancelled
+
+## Run the API
+python -m uvicorn app.main:app --reload
+Docs: http://127.0.0.1:8000/docs
 
 ## Tests
 python -m pytest
