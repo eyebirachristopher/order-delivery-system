@@ -1,9 +1,10 @@
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
+from fastapi.security import OAuth2PasswordRequestForm
 from pydantic import BaseModel, Field
 
-from app import orders
+from app import auth, orders, users
 from app.db import init_db
 
 
@@ -27,17 +28,40 @@ class StatusIn(BaseModel):
     status: str
 
 
-@app.post("/orders", status_code=201)
+class UserIn(BaseModel):
+    username: str = Field(min_length=3)
+    password: str = Field(min_length=8)
+
+
+@app.post("/register", status_code=201)
+def register(user: UserIn):
+    try:
+        return users.create_user(user.username, auth.hash_password(user.password))
+    except ValueError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+
+
+@app.post("/login")
+def login(form: OAuth2PasswordRequestForm = Depends()):
+    user = users.get_user(form.username)
+    if user is None or not auth.verify_password(form.password, user["password_hash"]):
+        raise HTTPException(status_code=401, detail="Incorrect username or password")
+    return {"access_token": auth.create_token(user["username"]), "token_type": "bearer"}
+
+
+@app.post("/orders", status_code=201, dependencies=[Depends(auth.get_current_user)])
 def create_order(order: OrderIn):
     return orders.create_order(order.customer, order.item, order.quantity, order.address)
 
 
-@app.get("/orders")
+@app.get("/orders", dependencies=[Depends(auth.get_current_user)])
 def list_orders(status: str | None = None):
     return orders.list_orders(status)
 
 
-@app.patch("/orders/{order_id}/status")
+@app.patch(
+    "/orders/{order_id}/status", dependencies=[Depends(auth.get_current_user)]
+)
 def update_status(order_id: int, body: StatusIn):
     try:
         return orders.update_status(order_id, body.status)

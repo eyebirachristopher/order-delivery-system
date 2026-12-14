@@ -13,4 +13,4 @@ def clean_db(monkeypatch):
     monkeypatch.setenv("DATABASE_URL", os.environ["TEST_DATABASE_URL"])
     init_db()
     with get_conn() as conn:
-        conn.execute("TRUNCATE orders RESTART IDENTITY")
+        conn.execute("TRUNCATE orders, users RESTART IDENTITY")
