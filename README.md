@@ -1,5 +1,11 @@
 # Order and Delivery System
 
+## Live demo
+https://order-delivery-api.onrender.com/docs
+
+Hosted on Render's free tier, so the first request after idle can take about a minute.
+The demo database is recreated periodically, so data may be reset.
+
 Stage 5: CLI + PostgreSQL + FastAPI with JWT authentication + webhooks with retries + Docker.
 
 ## Setup
