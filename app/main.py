@@ -1,10 +1,10 @@
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException
 from fastapi.security import OAuth2PasswordRequestForm
 from pydantic import BaseModel, Field
 
-from app import auth, orders, users
+from app import auth, orders, users, webhooks
 from app.db import init_db
 
 
@@ -50,8 +50,12 @@ def login(form: OAuth2PasswordRequestForm = Depends()):
 
 
 @app.post("/orders", status_code=201, dependencies=[Depends(auth.get_current_user)])
-def create_order(order: OrderIn):
-    return orders.create_order(order.customer, order.item, order.quantity, order.address)
+def create_order(order: OrderIn, background_tasks: BackgroundTasks):
+    created = orders.create_order(
+        order.customer, order.item, order.quantity, order.address
+    )
+    background_tasks.add_task(webhooks.send_webhook, "order.created", created)
+    return created
 
 
 @app.get("/orders", dependencies=[Depends(auth.get_current_user)])
@@ -62,10 +66,12 @@ def list_orders(status: str | None = None):
 @app.patch(
     "/orders/{order_id}/status", dependencies=[Depends(auth.get_current_user)]
 )
-def update_status(order_id: int, body: StatusIn):
+def update_status(order_id: int, body: StatusIn, background_tasks: BackgroundTasks):
     try:
-        return orders.update_status(order_id, body.status)
+        updated = orders.update_status(order_id, body.status)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except KeyError as e:
         raise HTTPException(status_code=404, detail=str(e))
+    background_tasks.add_task(webhooks.send_webhook, "order.status_updated", updated)
+    return updated
